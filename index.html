@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meu Patrimônio — Investimentos</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand"><div class="brand-mark">MP</div><div><div class="eyebrow">SUA VIDA FINANCEIRA</div><h1>Meu Patrimônio</h1><p>Visão clara para decisões melhores.</p></div></div>
+      <button id="logoutBtn" class="ghost hidden" type="button">Sair</button>
+    </header>
+
+    <section id="configNotice" class="notice hidden">
+      <strong>Configuração necessária:</strong> abra <code>app.js</code> e informe a URL e a chave pública (anon/publishable) do seu projeto Supabase. As instruções estão no README.
+    </section>
+
+    <section id="authPanel" class="auth-grid">
+      <div class="intro-card">
+        <span class="pill">Acesso individual</span>
+        <h2>Organize seus investimentos com clareza.</h2>
+        <p>Cadastre CDBs e outras aplicações, acompanhe o valor líquido projetado e veja quanto está aplicado em cada instituição.</p>
+        <ul><li>Cálculo automático de IOF (resgates antes de 30 dias) e IR regressivo</li><li>Juros compostos pela taxa anual</li><li>Dados privados por conta</li></ul>
+      </div>
+      <form id="authForm" class="panel">
+        <h2 id="authTitle">Entrar na sua conta</h2>
+        <label>E-mail<input id="email" type="email" autocomplete="email" required placeholder="voce@email.com"></label>
+        <label>Senha<input id="password" type="password" minlength="6" autocomplete="current-password" required placeholder="Mínimo de 6 caracteres"></label>
+        <button id="authSubmit" class="primary" type="submit">Entrar</button>
+        <button id="toggleAuth" class="text-button" type="button">Criar uma conta</button>
+        <p id="authMessage" class="message" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section id="appPanel" class="hidden">
+      <div class="welcome-row"><div><span class="eyebrow">PAINEL GERAL</span><h2>Visão da carteira</h2><p>Acompanhe seus investimentos em um só lugar.</p></div><span class="status-chip">● Conta protegida</span></div>
+      <div class="summary-grid">
+        <article class="metric"><span>Total aplicado</span><strong id="totalInvested">R$ 0,00</strong><small>Principal cadastrado</small></article>
+        <article class="metric"><span>Resgate líquido projetado</span><strong id="totalNet">R$ 0,00</strong><small>Após IR estimado</small></article>
+        <article class="metric"><span>Lucro líquido projetado</span><strong id="totalProfit">R$ 0,00</strong><small>Somente rendimentos</small></article>
+        <article class="metric"><span>Rendimento mensal médio</span><strong id="monthlyYield">R$ 0,00</strong><small>Lucro líquido ÷ prazo em meses</small></article>
+      </div>
+
+      <div class="content-grid">
+        <section class="panel form-panel">
+          <div class="section-heading"><div><span class="eyebrow">NOVA APLICAÇÃO</span><h2>Cadastrar investimento</h2></div></div>
+          <form id="investmentForm">
+            <label>Tipo de aplicação
+              <select id="investmentType" required>
+                <option value="CDB">CDB — IR regressivo</option>
+                <option value="LCI">LCI — isento de IR</option>
+                <option value="LCA">LCA — isento de IR</option>
+                <option value="Tesouro Direto">Tesouro Direto — IR regressivo</option>
+                <option value="Poupança">Poupança — isento de IR</option>
+                <option value="Outro">Outro — definir tributação</option>
+              </select>
+            </label>
+            <div id="otherTaxFields" class="hidden">
+              <label>Tributação do outro investimento
+                <select id="otherTaxRegime">
+                  <option value="regressive">Tabela regressiva (22,5% a 15%)</option>
+                  <option value="exempt">Isento de IR</option>
+                  <option value="custom">Alíquota fixa informada pelo usuário</option>
+                </select>
+              </label>
+              <label id="customTaxWrap" class="hidden">Alíquota de IR (%)<input id="customTaxRate" type="number" min="0" max="100" step="0.01" value="15"></label>
+            </div>
+            <label>Nome do investimento<input id="asset" required placeholder="Ex.: CDB Banco X"></label>
+            <div class="two">
+              <label>Banco / corretora<input id="institution" required placeholder="Ex.: Banco X"></label>
+              <label>Emissor<input id="issuer" placeholder="Ex.: Banco X"></label>
+            </div>
+            <div class="two">
+              <label>Valor aplicado (R$)<input id="principal" type="number" min="0.01" step="0.01" required></label>
+              <label>Taxa anual (%)<input id="rate" type="number" min="0" max="500" step="0.001" required placeholder="Ex.: 14,75"></label>
+            </div>
+            <div class="two">
+              <label>Data da aplicação<input id="startDate" type="date" required></label>
+              <label>Data do vencimento / resgate<input id="endDate" type="date" required></label>
+            </div>
+            <div id="liveCalc" class="calc-preview" aria-live="polite">Preencha os dados para visualizar a simulação.</div>
+            <div class="form-actions"><button id="saveInvestmentBtn" class="primary" type="submit">Salvar investimento</button><button id="cancelEditBtn" class="ghost hidden" type="button">Cancelar edição</button></div>
+            <p id="formMessage" class="message" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><div><span class="eyebrow">CARTEIRA</span><h2>Distribuição por instituição</h2></div></div>
+          <div id="allocation" class="allocation"><p class="muted">Cadastre um investimento para visualizar a distribuição.</p></div>
+          <div class="tax-box"><strong>Tabela de IR regressivo</strong><div>Até 180 dias: <b>22,5%</b></div><div>181 a 360 dias: <b>20%</b></div><div>361 a 720 dias: <b>17,5%</b></div><div>Acima de 720 dias: <b>15%</b></div><small>O IOF é calculado sobre o rendimento bruto nos resgates de CDB e Tesouro Direto entre 1 e 29 dias. O IR é calculado sobre o rendimento após o IOF.</small></div>
+        </section>
+      </div>
+
+      <section class="panel table-panel feature-panel">
+        <div class="section-heading"><div><span class="eyebrow">PLANEJAMENTO</span><h2>Calendário de resgates</h2><p class="muted">Valores líquidos estimados para receber em cada mês, agrupados pelo vencimento.</p></div><span class="status-chip">Após IR e IOF estimados</span></div>
+        <div class="table-wrap calendar-wrap"><table class="calendar-table"><thead id="calendarHead"></thead><tbody id="calendarBody"><tr><td class="muted">Carregando calendário...</td></tr></tbody><tfoot id="calendarFoot"></tfoot></table></div>
+        <div id="calendarDetails" class="detail-box muted">Selecione um mês para ver os investimentos previstos para resgate.</div>
+        <p class="small-note">O calendário considera a data de vencimento cadastrada. Investimentos sem vencimento cadastrado não entram nesta projeção. Valores são estimativas, não garantias de liquidação.</p>
+      </section>
+
+      <section class="panel table-panel feature-panel">
+        <div class="section-heading"><div><span class="eyebrow">CONCENTRAÇÃO DA CARTEIRA</span><h2>Distribuição por banco e corretora</h2><p class="muted">Veja quanto está concentrado em cada instituição e a participação no patrimônio projetado.</p></div></div>
+        <div id="institutionSummary" class="institution-grid"><p class="muted">Carregando distribuição...</p></div>
+        <div class="table-wrap"><table class="institution-table"><thead><tr><th>Banco / corretora</th><th>Quantidade</th><th>Valor aplicado</th><th>Resgate líquido estimado</th><th>Participação</th></tr></thead><tbody id="institutionRows"><tr><td colspan="5" class="muted">Carregando...</td></tr></tbody></table></div>
+      </section>
+
+      <section class="panel table-panel">
+        <div class="section-heading"><div><span class="eyebrow">ACOMPANHAMENTO</span><h2>Meus investimentos</h2></div><label class="sort-control">Classificar por <select id="activeSort"><option value="date">Data de vencimento (mais próxima primeiro)</option><option value="name">Nome do investimento (A–Z)</option><option value="principal">Valor aplicado (maior primeiro)</option><option value="rate">Taxa (maior primeiro)</option><option value="startDate">Data de aplicação (mais recente primeiro)</option><option value="institution">Instituição (A–Z)</option></select></label><button id="exportBtn" class="ghost" type="button">Exportar CSV</button></div>
+        <div class="investment-filters" aria-label="Filtros de investimentos">
+          <div class="filter-heading"><strong>Filtrar investimentos</strong><button id="clearInvestmentFilters" class="ghost" type="button">Limpar filtros</button></div>
+          <div class="filter-grid">
+            <label>Nome do investimento<input id="filterAsset" type="search" placeholder="Buscar pelo nome"></label>
+            <label>Instituição<select id="filterInstitution"><option value="">Todas as instituições</option></select></label>
+            <label>Valor aplicado — mínimo<input id="filterPrincipalMin" type="number" min="0" step="0.01" placeholder="R$ mínimo"></label>
+            <label>Valor aplicado — máximo<input id="filterPrincipalMax" type="number" min="0" step="0.01" placeholder="R$ máximo"></label>
+            <label>Taxa anual — mínima (%)<input id="filterRateMin" type="number" step="0.01" placeholder="Taxa mínima"></label>
+            <label>Taxa anual — máxima (%)<input id="filterRateMax" type="number" step="0.01" placeholder="Taxa máxima"></label>
+            <label>Data de aplicação — de<input id="filterStartFrom" type="date"></label>
+            <label>Data de aplicação — até<input id="filterStartTo" type="date"></label>
+            <label>Vencimento — de<input id="filterMaturityFrom" type="date"></label>
+            <label>Vencimento — até<input id="filterMaturityTo" type="date"></label>
+          </div>
+          <p id="investmentFilterCount" class="filter-count" aria-live="polite"></p>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Investimento</th><th>Instituição</th><th>Aplicado</th><th>Taxa a.a.</th><th>Vencimento</th><th>Tipo</th><th>Prazo</th><th>IOF</th><th>IR</th><th>Resgate líquido</th><th>Lucro líquido</th><th></th></tr></thead><tbody id="investmentRows"><tr><td colspan="12" class="muted">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section class="panel table-panel" id="redeemedPanel">
+        <div class="section-heading"><div><span class="eyebrow">PATRIMÔNIO HISTÓRICO</span><h2>Investimentos resgatados</h2><p class="muted">Investimentos encerrados permanecem aqui para consulta, mesmo fora da carteira ativa.</p></div><label class="sort-control">Classificar por <select id="redeemedSort"><option value="date">Data do resgate</option><option value="name">Nome do investimento</option></select></label><button id="refreshRedeemedBtn" class="ghost" type="button">Atualizar</button></div>
+        <div class="history-summary" id="redeemedSummary">Carregando investimentos resgatados...</div>
+        <div class="table-wrap"><table class="history-table"><thead><tr><th>Investimento</th><th>Instituição</th><th>Valor aplicado</th><th>Data da aplicação</th><th>Data do resgate</th><th>Valor resgatado</th><th>Lucro líquido</th></tr></thead><tbody id="redeemedRows"><tr><td colspan="7" class="muted">Carregando...</td></tr></tbody></table></div>
+      </section>
+      <section class="panel table-panel history-panel">
+        <div class="section-heading"><div><span class="eyebrow">REGISTRO DA CARTEIRA</span><h2>Histórico de movimentações</h2><p class="muted">Consulte as aplicações e demais movimentações registradas na sua conta.</p></div><label class="sort-control">Classificar por <select id="historySort"><option value="date">Data da movimentação</option><option value="name">Nome do investimento</option></select></label><button id="refreshHistoryBtn" class="ghost" type="button">Atualizar histórico</button></div>
+        <div class="history-summary" id="historySummary">Carregando histórico...</div>
+        <div class="table-wrap"><table class="history-table"><thead><tr><th>Data</th><th>Movimentação</th><th>Investimento</th><th>Instituição</th><th>Valor</th><th>Descrição</th></tr></thead><tbody id="transactionRows"><tr><td colspan="6" class="muted">Carregando histórico...</td></tr></tbody></table></div>
+        <p class="small-note">O histórico registra aplicações e resgates. Os investimentos resgatados permanecem disponíveis na tabela acima.</p>
+      </section>
+
+      <p class="disclaimer">Simulações estimadas. O resultado efetivo pode variar conforme regras do produto, datas de liquidação, carência, taxas, IOF e tributação aplicável. A tabela de IR é aplicada apenas a produtos tributáveis sujeitos à tabela regressiva.</p>
+    </section>
+    <footer>Meu Patrimônio • Controle privado de investimentos</footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
